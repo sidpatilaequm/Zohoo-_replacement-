@@ -70,6 +70,8 @@ export default function TxnAttach({ txn, onDone, onError, onClose }) {
   const [docBusy, setDocBusy] = useState(false)
   const [nd, setNd] = useState({ name: '', din: '', pan: '' })   // new director
   const [want, setWant] = useState(null)   // pick this one once the list reloads
+  const [multiMode, setMultiMode] = useState(false)
+  const [multiSel, setMultiSel] = useState({})   // { [id]: { checked, amount, tds, gst_tds } }
 
   const O = opts.data
   const card = O?.account_kind === 'CARD'
@@ -97,6 +99,7 @@ export default function TxnAttach({ txn, onDone, onError, onClose }) {
     if (O?.expense_heads?.length && !head) setHead(String(O.expense_heads[0].id))
   }, [O]) // eslint-disable-line
   useEffect(() => {
+    setMultiMode(false); setMultiSel({})
     if (!O || isGovt) return
     const keep = want && list.find(x => String(x.id) === want)
     const first = keep || list[0]
@@ -130,8 +133,41 @@ export default function TxnAttach({ txn, onDone, onError, onClose }) {
     finally { setBusy(false) }
   }
 
+  const multiRows = (kind === 'VEND_INV' && multiMode && O?.vendor_invoices)
+    ? O.vendor_invoices.filter(x => multiSel[x.id]?.checked && Number(multiSel[x.id]?.amount) > 0)
+    : []
+  const multiTotal = r2(multiRows.reduce((s, x) => s + (Number(multiSel[x.id]?.amount) || 0), 0))
+  const multiOver = multiMode && O && multiTotal > O.remaining + 0.005
+
   async function attach(e) {
     e.preventDefault()
+    if (multiMode && kind === 'VEND_INV') {
+      if (!multiRows.length || multiOver) return
+      setBusy(true)
+      try {
+        for (const row of multiRows) {
+          const sel = multiSel[row.id]
+          await api.addTxnLink(txn.id, {
+            link_type: 'VEND_INV',
+            ref_id: row.id,
+            amount: Number(sel.amount),
+            tds: Number(sel.tds) > 0 ? Number(sel.tds) : null,
+            gst_tds: Number(sel.gst_tds) > 0 ? Number(sel.gst_tds) : null,
+            notes: notes || null,
+          })
+        }
+        if (docFile) {
+          setDocBusy(true)
+          try { await api.addStmtDocument(txn.id, docFile) }
+          catch (x) { onError && onError(`Attachments saved, but document upload failed: ${x.message}`) }
+          finally { setDocBusy(false) }
+        }
+        setNotes(''); setDocFile(null); setMultiSel({})
+        onDone && onDone('VEND_INV')
+      } catch (x) { onError && onError(x.message) }
+      finally { setBusy(false) }
+      return
+    }
     if (!isGovt && (!ref || ref === '__new')) return
     setBusy(true)
     try {
@@ -221,7 +257,16 @@ export default function TxnAttach({ txn, onDone, onError, onClose }) {
                 onChange={e => setGovt({ ...govt, challan: e.target.value })} /></Field>
             {govt.kind === 'OTHER' && <Field label="What for" hint={credit ? 'e.g. export incentive, duty drawback' : 'e.g. professional tax, labour welfare fund'}>
               <input maxLength={120} value={govt.descr} onChange={e => setGovt({ ...govt, descr: e.target.value })} /></Field>}
-          </> : <Field label={refLabel}
+          </> : (kind === 'VEND_INV' && multiMode) ? (
+            <Field label="Settlement mode">
+              <div style={{ paddingTop: 6 }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
+                  <input type="checkbox" checked={multiMode} onChange={e => setMultiMode(e.target.checked)} />
+                  <span>Settle multiple purchase invoices</span>
+                </label>
+              </div>
+            </Field>
+          ) : <Field label={refLabel}
             hint={isInv && list.some(x => x.exact) ? '✓ matches this amount exactly'
               : kind === 'DIRECTOR_LOAN' && picked ? `Received ${inr(picked.received)} · repaid ${inr(picked.repaid)}`
               : undefined}>
@@ -249,7 +294,83 @@ export default function TxnAttach({ txn, onDone, onError, onClose }) {
                   {O.expense_heads.map(h => <option key={h.id} value={h.id}>{h.exp_code} — {h.name}</option>)}</select>
               : <div className="fine" style={{ paddingTop: 9 }}>No expense heads yet. Add them on
                   the Expenses screen under Masters.</div>}</Field>}
+          {kind === 'VEND_INV' && !multiMode && O.vendor_invoices?.length > 0 && (
+            <Field label="Multiple invoices">
+              <div style={{ paddingTop: 6 }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
+                  <input type="checkbox" checked={multiMode} onChange={e => setMultiMode(e.target.checked)} />
+                  <span>Settle multiple</span>
+                </label>
+              </div>
+            </Field>
+          )}
         </div>
+
+        {kind === 'VEND_INV' && multiMode && (
+          <div style={{ marginBottom: 12 }}>
+            <table className="paylist">
+              <thead>
+                <tr>
+                  <th style={{ width: 28 }}></th>
+                  <th>Invoice</th>
+                  <th>Vendor</th>
+                  <th>Date</th>
+                  <th className="r">Open</th>
+                  <th className="r">Pay amount</th>
+                  <th className="r">TDS</th>
+                  <th className="r">GST withheld</th>
+                </tr>
+              </thead>
+              <tbody>
+                {O.vendor_invoices.map(x => {
+                  const sel = multiSel[x.id] || {}
+                  const checked = !!sel.checked
+                  return (
+                    <tr key={x.id} style={checked ? { background: 'var(--accent-soft)' } : undefined}>
+                      <td>
+                        <input type="checkbox" checked={checked} onChange={e => {
+                          const on = e.target.checked
+                          const left = Math.max(0, r2(O.remaining - multiTotal))
+                          const defAmt = on ? Math.min(x.open, left) : 0
+                          setMultiSel(s => ({
+                            ...s,
+                            [x.id]: { checked: on, amount: defAmt > 0 ? defAmt.toFixed(2) : '', tds: sel.tds || '', gst_tds: sel.gst_tds || '' }
+                          }))
+                        }} />
+                      </td>
+                      <td className="mono"><b>{x.doc_no}</b></td>
+                      <td>{x.party}</td>
+                      <td className="mono fine">{x.doc_date}</td>
+                      <td className="r mono">{inr(x.open)}</td>
+                      <td className="r">
+                        <input className="mono" type="number" step="0.01" min="0" max={x.open}
+                          disabled={!checked} style={{ width: 100 }}
+                          value={sel.amount || ''}
+                          onChange={e => setMultiSel(s => ({ ...s, [x.id]: { ...s[x.id], amount: e.target.value } }))} />
+                      </td>
+                      <td className="r">
+                        <input className="mono" type="number" step="0.01" min="0"
+                          disabled={!checked} style={{ width: 85 }}
+                          value={sel.tds || ''}
+                          onChange={e => setMultiSel(s => ({ ...s, [x.id]: { ...s[x.id], tds: e.target.value } }))} />
+                      </td>
+                      <td className="r">
+                        <input className="mono" type="number" step="0.01" min="0"
+                          disabled={!checked} style={{ width: 85 }}
+                          value={sel.gst_tds || ''}
+                          onChange={e => setMultiSel(s => ({ ...s, [x.id]: { ...s[x.id], gst_tds: e.target.value } }))} />
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+            <div className="fine" style={{ marginTop: 6, color: multiOver ? 'var(--red)' : 'var(--ink)' }}>
+              Selected: <b>{multiRows.length}</b> invoice(s) · Total allocated: <b className="mono">{inr(multiTotal)}</b> of <b className="mono">{inr(O.remaining)}</b>
+              {multiOver && ' — exceeds remaining transaction amount!'}
+            </div>
+          </div>
+        )}
 
         {isVendAdv && (
           <div className="fine" style={{ marginBottom: 12, padding: '7px 11px', background: 'var(--paper)', borderRadius: 6, color: 'var(--ink)' }}>
@@ -260,7 +381,7 @@ export default function TxnAttach({ txn, onDone, onError, onClose }) {
         )}
 
         {/* v5.0 — the invoice so far: every payment, with TDS and GST withheld */}
-        {isInv && picked && <>
+        {isInv && !multiMode && picked && <>
           <div className="inv-sum">
             <span><span className="k">Invoice</span><b>{inr(picked.total)}</b></span>
             <span><span className="k">Taxable</span><b>{inr(picked.taxable)}</b></span>
@@ -293,11 +414,13 @@ export default function TxnAttach({ txn, onDone, onError, onClose }) {
 
         {!addingDirector && <>
         <div className="row">
-          <Field label={isInv ? (credit ? 'Amount collected' : 'Amount paid') : 'Amount'}
-            hint={kind === 'CUST_INV' ? 'Posts the receipt on Customer Payments'
-              : kind === 'VEND_INV' ? 'Posts the payment on Vendor Payments' : undefined}>
-            <input className="mono" type="number" step="0.01" min="0.01" value={amount}
-              onChange={e => setAmount(e.target.value)} /></Field>
+          {!(kind === 'VEND_INV' && multiMode) && (
+            <Field label={isInv ? (credit ? 'Amount collected' : 'Amount paid') : 'Amount'}
+              hint={kind === 'CUST_INV' ? 'Posts the receipt on Customer Payments'
+                : kind === 'VEND_INV' ? 'Posts the payment on Vendor Payments' : undefined}>
+              <input className="mono" type="number" step="0.01" min="0.01" value={amount}
+                onChange={e => setAmount(e.target.value)} /></Field>
+          )}
           <Field label="Note" hint="Optional">
             <input maxLength={200} value={notes} onChange={e => setNotes(e.target.value)} /></Field>
           <Field label="Supporting document" hint={isGovt ? 'The challan · max 10 MB' : 'Optional · max 10 MB'}>
@@ -307,7 +430,7 @@ export default function TxnAttach({ txn, onDone, onError, onClose }) {
         </div>
 
         {/* v5.0 — the payment does not tally: say why */}
-        {isInv && picked && balance > 0.005 && <div className={`short${over ? ' bad' : withhold && Math.abs(after) <= 0.005 ? ' ok' : ''}`}>
+        {isInv && !multiMode && picked && balance > 0.005 && <div className={`short${over ? ' bad' : withhold && Math.abs(after) <= 0.005 ? ' ok' : ''}`}>
           <div><b>Does not tally: {inr(balance)} short</b> of the {inr(picked.open)} open on {picked.doc_no}.</div>
           <div className="row" style={{ marginTop: 6 }}>
             <Field label="The shortfall is">
@@ -337,10 +460,12 @@ export default function TxnAttach({ txn, onDone, onError, onClose }) {
         <div className="row">
           <Field label=" ">
             <button className="btn btn-a"
-              disabled={busy || docBusy || (!isGovt && !ref) || !amount || over
-                || (isGovt && govt.kind === 'OTHER' && !govt.descr.trim())
-                || (kind === 'EMPLOYEE' && !credit && purpose === 'EXPENSE' && !head)}>
-              {busy || docBusy ? 'Saving…' : 'Attach'}
+              disabled={busy || docBusy || (multiMode && kind === 'VEND_INV'
+                ? (!multiRows.length || multiOver)
+                : ((!isGovt && !ref) || !amount || over
+                  || (isGovt && govt.kind === 'OTHER' && !govt.descr.trim())
+                  || (kind === 'EMPLOYEE' && !credit && purpose === 'EXPENSE' && !head)))}>
+              {busy || docBusy ? 'Saving…' : (multiMode && kind === 'VEND_INV' ? `Attach ${multiRows.length} invoice(s)` : 'Attach')}
             </button>
           </Field>
         </div>
@@ -349,7 +474,7 @@ export default function TxnAttach({ txn, onDone, onError, onClose }) {
     </form>)
 }
 
-const TYPE_LABEL = { CUST_INV: 'Invoice', VEND_INV: 'Vendor bill', EMPLOYEE: 'Employee',
+const TYPE_LABEL = { CUST_INV: 'Invoice', VEND_INV: 'Vendor bill', VEND_ADV: 'Vendor advance', EMPLOYEE: 'Employee',
   DIRECTOR_LOAN: 'Director loan', GOVT: 'Government' }
 const PURPOSE_LABEL = { SALARY: 'salary', EXPENSE: 'expense', REFUND: 'refund' }
 

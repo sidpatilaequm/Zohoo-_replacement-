@@ -111,3 +111,25 @@ def test_tds_register_monthly_breakdown(org):
     assert m["tds"] >= 1000.0
     assert m["due_date"] == "2026-09-07"
     assert m["status"] in ("Due", "Overdue")
+
+
+def test_single_bank_debit_settles_multiple_purchase_invoices(org):
+    a = org()
+    _, vi1 = invoices(a)
+    vid = a.get("/api/vendors").json()[0]["id"]
+    m_id = a.get("/api/materials").json()[0]["id"]
+    vi2 = a.post("/api/vendor-invoices", json={
+        "doc_no": "V/2", "doc_date": "2026-08-02", "vendor_id": vid,
+        "lines": [{"material_id": m_id, "qty": 5, "price": 1000}]
+    }).json()
+    _, t = bank(a, CSV)
+    txn = t["ADVANCE TO VENDOR PART"]  # 12000.00 debit
+
+    r1 = link(a, txn, link_type="VEND_INV", ref_id=vi1["id"], amount=7000.0)
+    assert r1.status_code == 201, r1.text
+    r2 = link(a, txn, link_type="VEND_INV", ref_id=vi2["id"], amount=5000.0)
+    assert r2.status_code == 201, r2.text
+
+    att = a.get(f"/api/statements/txns/{txn['id']}/attachables").json()
+    assert att["remaining"] == 0.0
+
