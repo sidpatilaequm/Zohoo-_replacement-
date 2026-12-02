@@ -46,7 +46,7 @@ PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 -- ------------------------------------------------------------ 3. link_type
 ALTER TABLE stmt_txn_links
-  MODIFY link_type ENUM('CUST_INV','VEND_INV','EMPLOYEE','DIRECTOR_LOAN','GOVT') NOT NULL;
+  MODIFY link_type ENUM('CUST_INV','VEND_INV','EMPLOYEE','DIRECTOR_LOAN','GOVT','VEND_ADV') NOT NULL;
 
 -- ------------------------------------------------------- 4. government fields
 SET @sql = (

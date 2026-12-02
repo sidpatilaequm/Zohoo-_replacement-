@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS directors (
 
 -- ------------------------------------------------- 2 & 3. enum values
 ALTER TABLE stmt_txn_links
-  MODIFY link_type ENUM('CUST_INV','VEND_INV','EMPLOYEE','DIRECTOR_LOAN') NOT NULL;
+  MODIFY link_type ENUM('CUST_INV','VEND_INV','EMPLOYEE','DIRECTOR_LOAN','GOVT','VEND_ADV') NOT NULL;
 
 ALTER TABLE stmt_txn_links
   MODIFY purpose ENUM('SALARY','EXPENSE','REFUND') NULL;
