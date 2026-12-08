@@ -63,7 +63,7 @@ export default function ProformaInvoices() {
   ])).sort().reverse()
   const years = rawYears.map(y => ({ label: y, current: y === currentFyStr }))
 
-  const inFy = list.data.filter(v => !fyNorm || (v.fy && v.fy.replace(/^FY\s*/i, '') === fyNorm))
+  const inFy = (list.data || []).filter(v => !fyNorm || (v.fy && v.fy.replace(/^FY\s*/i, '') === fyNorm))
 
   const rows = inFy.filter(v =>
     filter === 'OPEN' ? !v.converted_to : filter === 'DONE' ? !!v.converted_to : true)
