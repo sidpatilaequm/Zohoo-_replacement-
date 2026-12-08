@@ -96,6 +96,24 @@ SET @sql = (
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
+SET @sql = (
+  SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE materials ADD COLUMN fs_line VARCHAR(40) NULL',
+    'SELECT 1')
+  FROM information_schema.columns
+  WHERE table_schema = DATABASE() AND table_name = 'materials' AND column_name = 'fs_line'
+);
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql = (
+  SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE employees ADD COLUMN fs_line VARCHAR(40) NULL',
+    'SELECT 1')
+  FROM information_schema.columns
+  WHERE table_schema = DATABASE() AND table_name = 'employees' AND column_name = 'fs_line'
+);
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
 -- ------------------------------------------------------------ 5. govt_kind
 ALTER TABLE stmt_txn_links
   MODIFY govt_kind ENUM('GST','TDS','PF','ESI','OTHER','ITAX') NULL;
