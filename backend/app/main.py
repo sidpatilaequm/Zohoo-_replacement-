@@ -31,3 +31,8 @@ from .routers import mailing, signatories
 
 app.include_router(mailing.router, prefix="/api")
 app.include_router(signatories.router, prefix="/api")
+
+# v5.4 — financial statements, TDS projection and GST reconciliation
+from .routers import finance
+
+app.include_router(finance.router, prefix="/api")

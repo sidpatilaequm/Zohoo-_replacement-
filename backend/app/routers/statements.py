@@ -928,7 +928,8 @@ def _link_out(ctx, l):
 
 # v5.0 — payments to the government (statutory compliance)
 GOVT_LABEL = {"GST": "GST payment", "TDS": "TDS payment", "PF": "PF payment",
-              "ESI": "ESI payment", "OTHER": "Other statutory payment"}
+              "ESI": "ESI payment", "OTHER": "Other statutory payment",
+              "ITAX": "Income tax (advance / self-assessment)"}
 
 
 def _month_label(period):
@@ -1215,7 +1216,7 @@ class LinkIn(BaseModel):
     # v5.0 — GST withheld on an invoice attachment (GST TDS, CGST Act s.51)
     gst_tds: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     # v5.0 — a payment to the government (statutory compliance)
-    govt_kind: str | None = Field(default=None, pattern="^(GST|TDS|PF|ESI|OTHER)$")
+    govt_kind: str | None = Field(default=None, pattern="^(GST|TDS|PF|ESI|OTHER|ITAX)$")
     govt_period: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
     challan_ref: str | None = Field(default=None, max_length=40)
     govt_descr: str | None = Field(default=None, max_length=120)

@@ -420,6 +420,23 @@ export function makeApi(token, tenantId) {
     editExpenseHead: (id, b) => call(`/expense-heads/${id}`, { method: 'PUT', body: b }),
     delExpenseHead: (id) => call(`/expense-heads/${id}`, { method: 'DELETE' }),
 
+    // ---- financial statements, TDS projection, GST reconciliation (v5.4) ----
+    finChart: () => call('/finance/chart'),
+    finYears: () => call('/finance/years'),
+    finYear: (fy) => call(`/finance/years/${encodeURIComponent(fy)}`),
+    saveFinYear: (fy, b) => call(`/finance/years/${encodeURIComponent(fy)}`, { method: 'PUT', body: b }),
+    clearFinYear: (fy) => call(`/finance/years/${encodeURIComponent(fy)}`, { method: 'DELETE' }),
+    saveFinAssumptions: (fy, values) =>
+      call(`/finance/assumptions/${encodeURIComponent(fy)}`, { method: 'PUT', body: { values } }),
+    finMapping: () => call('/finance/mapping'),
+    saveFinMapping: (b) => call('/finance/mapping', { method: 'PUT', body: b }),
+    finJournals: (fy) => call(`/finance/journals?fy=${encodeURIComponent(fy)}`),
+    addFinJournal: (b) => call('/finance/journals', { method: 'POST', body: b }),
+    delFinJournal: (id) => call(`/finance/journals/${id}`, { method: 'DELETE' }),
+    finStatements: (fy) => call(`/finance/statements?fy=${encodeURIComponent(fy)}`),
+    finTds: (fy) => call(`/finance/tds-projection?fy=${encodeURIComponent(fy)}`),
+    finGst: (fy) => call(`/finance/gst-reconciliation?fy=${encodeURIComponent(fy)}`),
+
     // ---- master data templates ----
     templates: () => call('/templates'),
     templateUrl: (k) => `${BASE}/templates/${k}.csv`,

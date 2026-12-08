@@ -292,3 +292,30 @@ tr.sr-docs-total td{font-weight:600;border-top:1.5px solid var(--line2)}
 .paylist .r{text-align:right;font-family:var(--mono)}
 .chip.govt{border-color:var(--accent-line);background:var(--accent-soft)}
 .chip .gst{color:var(--amber)}
+
+/* v5.4 — financial statements */
+table.fs td,table.fs th{padding:6px 10px}
+table.fs th.r{min-width:118px}
+table.fs th .sub{display:block;font-size:9.5px;letter-spacing:.02em;text-transform:none;color:var(--faint);font-weight:500}
+table.fs tr.fs-head td{font-weight:600;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);
+  background:#FAFAF7;border-bottom:1px solid var(--line2)}
+table.fs tr.fs-total td{font-weight:600;border-top:1px solid var(--line2)}
+table.fs tr.fs-strong td{font-weight:700;border-top:2px solid var(--text);background:#fff}
+table.fs tr.fs-line td:first-child{padding-left:22px}
+table.fs tr.fs-line.can{cursor:pointer}
+table.fs tr.fs-src td{background:var(--paper);font-size:11.5px;color:var(--muted);padding:3px 10px 3px 38px;border-bottom:0}
+table.fs td.proj,table.fs th.proj{background:var(--accent-soft)}
+table.fs td.neg{color:var(--red)}
+.fs-in{width:128px;text-align:right;padding:5px 7px;border:1px solid var(--line2);border-radius:6px;
+  font-family:var(--mono);font-size:12px;background:#fff}
+.fs-in:focus{border-color:var(--accent)}
+.kpis{display:flex;flex-wrap:wrap;gap:10px;padding:14px 16px}
+.kpi{border:1px solid var(--line);border-radius:9px;padding:9px 13px;min-width:158px;background:#fff}
+.kpi .k{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.kpi .v{font-family:var(--mono);font-size:16px;font-weight:600;margin-top:3px}
+.kpi .s{font-size:10.5px;color:var(--faint);margin-top:2px}
+.kpi.warn{border-color:var(--amber-line);background:var(--amber-soft)} .kpi.warn .v{color:var(--amber)}
+.kpi.bad{border-color:var(--red-line);background:var(--red-soft)} .kpi.bad .v{color:var(--red)}
+.kpi.ok{border-color:var(--accent-line);background:var(--accent-soft)} .kpi.ok .v{color:var(--accent-dk)}
+.notes{margin:0;padding:10px 16px 14px 32px;font-size:11.5px;color:var(--muted);line-height:1.55}
+.tabs2.wrap2{flex-wrap:wrap;margin:0 0 16px}

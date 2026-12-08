@@ -6,7 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .db import Base
 
 PERMS = ["invoice","saved","po","vinv","so","del","grn","disc","phys","stock","proforma","signatures",
-         "audit","bankstmt","cardstmt","employees","expenses",
+         "audit","bankstmt","cardstmt","employees","expenses","finstmt",
          "crec","vpay","reports","registers","gstr","customers","vendors",
          "materials","attrs","hsn","org","users","data"]
 
@@ -232,6 +232,8 @@ class Vendor(Base):
     payment_terms: Mapped[str|None]=mapped_column(String(120),nullable=True)
     tds_section: Mapped[str|None]=mapped_column(String(10),nullable=True)
     tds_rate: Mapped[Decimal]=mapped_column(Numeric(5,2),default=0)
+    # v5.4 — the financial-statement line this vendor's invoices are booked to
+    fs_line: Mapped[str|None]=mapped_column(String(40),nullable=True)
 
     gstins: Mapped[list["VendorGstin"]]=relationship(
         back_populates="vendor",
@@ -267,6 +269,8 @@ class Material(Base):
     cgst_pct: Mapped[Decimal]=mapped_column(Numeric(5,2))
     igst_pct: Mapped[Decimal]=mapped_column(Numeric(5,2))
     active: Mapped[bool]=mapped_column(Boolean,default=True)
+    # v5.4 — the profit-and-loss line this head is reported under
+    fs_line: Mapped[str|None]=mapped_column(String(40),nullable=True)
 
 class Invoice(Base):
     __tablename__="invoices"
@@ -637,6 +641,8 @@ class HsnCode(Base):
     igst_pct: Mapped[Decimal]=mapped_column(Numeric(5,2))
     cess_pct: Mapped[Decimal]=mapped_column(Numeric(5,2),default=0)
     active: Mapped[bool]=mapped_column(Boolean,default=True)
+    # v5.4 — the profit-and-loss line this head is reported under
+    fs_line: Mapped[str|None]=mapped_column(String(40),nullable=True)
 
 class PartyContact(Base):
     __tablename__="party_contacts"
@@ -697,6 +703,8 @@ class PartyAddress(Base):
     phone: Mapped[str|None]=mapped_column(String(20),nullable=True)
     is_default: Mapped[bool]=mapped_column(Boolean,default=False)
     active: Mapped[bool]=mapped_column(Boolean,default=True)
+    # v5.4 — the profit-and-loss line this head is reported under
+    fs_line: Mapped[str|None]=mapped_column(String(40),nullable=True)
 
 
 class HsnRate(Base):
@@ -715,6 +723,8 @@ class HsnRate(Base):
     condition_note: Mapped[str|None]=mapped_column(String(255),nullable=True)
     is_default: Mapped[bool]=mapped_column(Boolean,default=False)
     active: Mapped[bool]=mapped_column(Boolean,default=True)
+    # v5.4 — the profit-and-loss line this head is reported under
+    fs_line: Mapped[str|None]=mapped_column(String(40),nullable=True)
 
 # ------------------------------------------------ bank and card statements
 class StmtAccount(Base):
@@ -730,6 +740,8 @@ class StmtAccount(Base):
     holder: Mapped[str|None]=mapped_column(String(120),nullable=True)
     number_hint: Mapped[str|None]=mapped_column(String(30),nullable=True)
     active: Mapped[bool]=mapped_column(Boolean,default=True)
+    # v5.4 — the profit-and-loss line this head is reported under
+    fs_line: Mapped[str|None]=mapped_column(String(40),nullable=True)
     created_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
 
 
@@ -798,6 +810,8 @@ class Employee(Base):
     last_name: Mapped[str]=mapped_column(String(60))
     email: Mapped[str]=mapped_column(String(160))
     active: Mapped[bool]=mapped_column(Boolean,default=True)
+    # v5.4 — the profit-and-loss line this head is reported under
+    fs_line: Mapped[str|None]=mapped_column(String(40),nullable=True)
     created_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
 
 
@@ -816,6 +830,8 @@ class ExpenseHead(Base):
     exp_code: Mapped[str]=mapped_column(String(20))
     name: Mapped[str]=mapped_column(String(80))
     active: Mapped[bool]=mapped_column(Boolean,default=True)
+    # v5.4 — the profit-and-loss line this head is reported under
+    fs_line: Mapped[str|None]=mapped_column(String(40),nullable=True)
     created_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
 
 
@@ -834,6 +850,8 @@ class Director(Base):
     din: Mapped[str|None]=mapped_column(String(8),nullable=True)
     pan: Mapped[str|None]=mapped_column(String(10),nullable=True)
     active: Mapped[bool]=mapped_column(Boolean,default=True)
+    # v5.4 — the profit-and-loss line this head is reported under
+    fs_line: Mapped[str|None]=mapped_column(String(40),nullable=True)
     created_at: Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
 
 
@@ -895,7 +913,7 @@ class StmtTxnLink(Base):
     # v5.0 — a payment to the government (statutory compliance): which
     # liability it pays, the month it is for, and the challan reference
     govt_kind: Mapped[str|None]=mapped_column(
-        Enum("GST","TDS","PF","ESI","OTHER",name="slgovt"),nullable=True
+        Enum("GST","TDS","PF","ESI","OTHER","ITAX",name="slgovt"),nullable=True
     )
     govt_period: Mapped[str|None]=mapped_column(String(7),nullable=True)
     challan_ref: Mapped[str|None]=mapped_column(String(40),nullable=True)
@@ -984,3 +1002,47 @@ class Signatory(Base):
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     uploaded_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     uploaded_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+# ------------------------------------------------ financial statements (v5.4)
+class FinYear(Base):
+    """A financial year whose statements are kept here (v5.4): the audited
+    figures of an earlier year typed in from the signed accounts, and the
+    assumptions used to project the year in progress."""
+    __tablename__ = "fin_years"
+    tenant_id: Mapped[int] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True)
+    fy: Mapped[str] = mapped_column(String(9), primary_key=True)
+    basis: Mapped[str] = mapped_column(
+        Enum("AUDITED", "PROVISIONAL", name="finbasis"), default="AUDITED")
+    notes: Mapped[str | None] = mapped_column(String(400), nullable=True)
+    assumptions: Mapped[str | None] = mapped_column(Text, nullable=True)   # JSON
+    updated_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class FinValue(Base):
+    """One line of an entered year: balance sheet, profit and loss or cash
+    flow, in rupees. The line code says which statement it belongs to."""
+    __tablename__ = "fin_values"
+    __table_args__ = (UniqueConstraint("tenant_id", "fy", "line_code", name="uq_finval"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"))
+    fy: Mapped[str] = mapped_column(String(9))
+    line_code: Mapped[str] = mapped_column(String(40))
+    amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), default=0)
+
+
+class FinJournal(Base):
+    """A manual journal for the year being built from the books: what the
+    documents cannot know — an accrual, a provision, interest income."""
+    __tablename__ = "fin_journals"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"))
+    jdate: Mapped[date] = mapped_column(Date)
+    dr_line: Mapped[str] = mapped_column(String(40))
+    cr_line: Mapped[str] = mapped_column(String(40))
+    amount: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    note: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

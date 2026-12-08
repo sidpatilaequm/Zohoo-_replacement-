@@ -22,6 +22,7 @@ export const MENU = [
     { key: 'cardstmt', label: 'Director Cards',  path: '/card-statements' } ] },
   { group: 'Insight', items: [
     { key: 'reports',   label: 'Reports',       path: '/reports' },
+    { key: 'finstmt',   label: 'Financial Statements', path: '/financials' },
     { key: 'registers', label: 'Registers',     path: '/registers' },
     { key: 'gstr',      label: 'GST Returns',   path: '/gst' },
     { key: 'audit',     label: 'Audit',         path: '/audit' } ] },

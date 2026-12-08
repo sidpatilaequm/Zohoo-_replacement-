@@ -34,6 +34,7 @@ import Employees from './pages/Employees'
 import Expenses from './pages/Expenses'
 import Signatures from './pages/Signatures'
 import ProformaInvoices from './pages/ProformaInvoices'
+import FinancialStatements from './pages/FinancialStatements'
 
 
 const PAGES = {
@@ -45,7 +46,7 @@ const PAGES = {
   phys: PhysicalInventory, stock: StockReport,
   hsn: HsnCodes, registers: Registers, data: Templates,
   bankstmt: BankStatements, cardstmt: CardStatements, employees: Employees, expenses: Expenses,
-  signatures: Signatures, proforma: ProformaInvoices,
+  signatures: Signatures, proforma: ProformaInvoices, finstmt: FinancialStatements,
 }
 
 export default function App() {

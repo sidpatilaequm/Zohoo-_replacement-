@@ -297,6 +297,21 @@ jobs:
 
           echo "v5.3 bank vendor advances and govt credits migration applied successfully."
 
+          echo ""
+          echo "======================================"
+          echo "5K. Applying v5.4 financial statements migration"
+          echo "======================================"
+
+          MIGRATION_FILE="$RELEASE_DIR/db/28_v54_financial_statements.sql"
+
+          test -s "$MIGRATION_FILE"
+
+          docker compose exec -T db \
+            sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" aequm_billing' \
+            < "$MIGRATION_FILE"
+
+          echo "v5.4 financial statements migration applied successfully."
+
 
           echo "======================================"
 
