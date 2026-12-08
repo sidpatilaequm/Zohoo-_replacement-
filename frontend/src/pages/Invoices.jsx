@@ -41,7 +41,7 @@ export default function Invoices() {
   ])).sort().reverse()
   const years = rawYears.map(y => ({ label: y, current: y === currentFyStr }))
 
-  const inFy = list.data.filter(v => !fyNorm || (v.fy && v.fy.replace(/^FY\s*/i, '') === fyNorm))
+  const inFy = (list.data || []).filter(v => !fyNorm || (v.fy && v.fy.replace(/^FY\s*/i, '') === fyNorm))
 
   const rows = inFy.filter(v =>
     filter === 'ALL' ? v.status !== 'CANCELLED'
