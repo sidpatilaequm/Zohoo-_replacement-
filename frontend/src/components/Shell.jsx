@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { MENU, TRADING_ONLY } from '../lib/menu'
@@ -8,6 +9,12 @@ export default function Shell({ children }) {
   const { me, can, logout, switchTenant, session } = useAuth()
   const loc = useLocation()
   const tenant = me?.tenant
+  useEffect(() => {
+    if (tenant?.logo) {
+      const link = document.querySelector("link[rel='icon']")
+      if (link) link.href = tenant.logo
+    }
+  }, [tenant?.logo])
   const tenants = me?.tenants || []
   const current = tenants.find(t => t.id === session?.tenantId)
   // Ordering and Inventory only make sense for a trading business
