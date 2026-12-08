@@ -285,7 +285,7 @@ def margin(
                 sv += taxed[inv.id][l.line_no]
         for l in ctx.db.execute(select(M.VendorInvoiceLine).where(M.VendorInvoiceLine.material_id == m.id)).scalars():
             if in_period(
-                        ctx.tenant, l.invoice.doc_date, period,
+                        ctx.tenant, l.vinv.doc_date, period,
                         financial_year=financial_year,
                         date_range=date_range,
                         today=today,
