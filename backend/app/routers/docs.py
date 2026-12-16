@@ -2,6 +2,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 import json
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from .. import models as M, schemas as S
 from ..deps import Ctx, need, need_any
@@ -150,6 +151,10 @@ def list_invoices(doc_type: str | None = None, customer_id: int | None = None,
             "customer_email": inv.customer.email,
             "gstin": inv.gstin, "pos_state": inv.pos_state, "po_no": inv.po_no,
             "po_date": inv.po_date, "fy": inv.fy,
+            "renewal_date": inv.renewal_date,
+            "reminder_days": inv.reminder_days,
+            "reminder_email": inv.reminder_email,
+            "reminder_sent_at": inv.reminder_sent_at,
             "gross": float(t.gross), "discount": float(t.discount),
             "lines_count": len(t.lines),
             "taxable": float(t.taxable), "tax": float(t.tax),
@@ -1491,3 +1496,52 @@ def del_payment(pid: int, ctx: Ctx = Depends(need("crec"))):
                  f"from its transaction on Bank Statements and the {what} goes with it.")
     ctx.db.delete(p)
     ctx.db.commit()
+
+
+class ReminderIn(BaseModel):
+    renewal_date: date | None = None
+    reminder_days: int | None = Field(default=7, ge=0, le=365)
+    reminder_email: str | None = Field(default=None, max_length=200)
+
+
+@router.put("/invoices/{inv_id}/reminder")
+def set_invoice_reminder(inv_id: int, body: ReminderIn, ctx: Ctx = Depends(need("invoice"))):
+    inv = ctx.get(M.Invoice, inv_id)
+    if not inv:
+        raise HTTPException(404, "No such invoice")
+    inv.renewal_date = body.renewal_date
+    inv.reminder_days = body.reminder_days if body.renewal_date else None
+    inv.reminder_email = (body.reminder_email or "").strip() or None
+    if not body.renewal_date:
+        inv.reminder_sent_at = None
+    ctx.db.commit()
+    return {
+        "id": inv.id,
+        "renewal_date": inv.renewal_date,
+        "reminder_days": inv.reminder_days,
+        "reminder_email": inv.reminder_email,
+        "reminder_sent_at": inv.reminder_sent_at,
+    }
+
+
+@router.post("/invoices/{inv_id}/reminder/send")
+def send_invoice_reminder(inv_id: int, ctx: Ctx = Depends(need("invoice"))):
+    inv = ctx.get(M.Invoice, inv_id)
+    if not inv:
+        raise HTTPException(404, "No such invoice")
+    to_addr = (inv.reminder_email or ctx.user.email or "").strip()
+    if not to_addr:
+        raise HTTPException(422, "Set a reminder email address first")
+    from .. import mailer
+    subj = f"Renewal Reminder: {inv.doc_no} ({inv.customer.name})"
+    due_str = inv.renewal_date.isoformat() if inv.renewal_date else "upcoming"
+    body = (
+        f"Hello,\n\n"
+        f"This is a renewal reminder for invoice {inv.doc_no} ({inv.customer.name}).\n"
+        f"Renewal due date: {due_str}\n\n"
+        f"Regards,\n{ctx.tenant.name}"
+    )
+    mailer.send_mail(ctx.tenant, [to_addr], subj, body)
+    inv.reminder_sent_at = datetime.utcnow()
+    ctx.db.commit()
+    return {"sent_to": to_addr, "reminder_sent_at": inv.reminder_sent_at}

@@ -28,6 +28,8 @@ export default function Invoices() {
   const [open, setOpen] = useState(null)       // invoice whose lines are shown
   const [mailing, setMailing] = useState(null)
   const [paysFor, setPaysFor] = useState(null)      // v5.0: invoice whose payments are open
+  const [remFor, setRemFor] = useState(null)
+  const [remBusy, setRemBusy] = useState(false)
   if (list.loading) return <Loading />
   if (list.error) return <ErrorBox>{list.error}</ErrorBox>
 
@@ -254,6 +256,19 @@ export default function Invoices() {
               <button className="btn btn-sm" style={{ marginLeft: 5 }} onClick={() => setMailing(v)}>Email</button>
               {!dead && (
                 <button className="btn btn-sm" style={{ marginLeft: 5 }}
+                  title={v.renewal_date ? `Renewal: ${gd(v.renewal_date)}` : 'Set renewal reminder'}
+                  onClick={() => setRemFor({
+                    id: v.id,
+                    doc_no: v.doc_no,
+                    renewal_date: v.renewal_date || '',
+                    reminder_days: v.reminder_days ?? 7,
+                    reminder_email: v.reminder_email || me?.user?.email || '',
+                  })}>
+                  {v.renewal_date ? 'Reminder ✓' : 'Reminder'}
+                </button>
+              )}
+              {!dead && (
+                <button className="btn btn-sm" style={{ marginLeft: 5 }}
                   onClick={() => navigate(`/invoices/new?edit=${v.id}`)}>Edit</button>
               )}
               {pro && !dead && <button className="btn btn-sm btn-a" style={{ marginLeft: 5 }}
@@ -282,6 +297,67 @@ export default function Invoices() {
         kind="invoice"
         id={documentsFor}
       />
+    )}
+    {remFor && (
+      <div className="modal-bg" onClick={() => !remBusy && setRemFor(null)}>
+        <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 420 }}>
+          <div className="modal-hd">
+            <h3>Renewal Reminder — {remFor.doc_no}</h3>
+            <button type="button" className="rm" onClick={() => !remBusy && setRemFor(null)}>×</button>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 0' }}>
+            <label style={{ fontSize: 12.5 }}>
+              <div style={{ marginBottom: 4, fontWeight: 500 }}>Renewal due date</div>
+              <input type="date" value={remFor.renewal_date}
+                onChange={e => setRemFor({ ...remFor, renewal_date: e.target.value })}
+                style={{ width: '100%', padding: '7px 10px', border: '1px solid var(--line2)', borderRadius: 7 }} />
+            </label>
+            <label style={{ fontSize: 12.5 }}>
+              <div style={{ marginBottom: 4, fontWeight: 500 }}>Remind me (days before due)</div>
+              <input type="number" min="0" max="365" value={remFor.reminder_days}
+                onChange={e => setRemFor({ ...remFor, reminder_days: Number(e.target.value) })}
+                style={{ width: '100%', padding: '7px 10px', border: '1px solid var(--line2)', borderRadius: 7 }} />
+            </label>
+            <label style={{ fontSize: 12.5 }}>
+              <div style={{ marginBottom: 4, fontWeight: 500 }}>Send reminder email to</div>
+              <input type="email" value={remFor.reminder_email} placeholder="you@company.com"
+                onChange={e => setRemFor({ ...remFor, reminder_email: e.target.value })}
+                style={{ width: '100%', padding: '7px 10px', border: '1px solid var(--line2)', borderRadius: 7 }} />
+            </label>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>
+            <button type="button" className="btn btn-sm" disabled={remBusy}
+              onClick={async () => {
+                setRemBusy(true)
+                try {
+                  const res = await api.sendInvoiceReminder(remFor.id)
+                  showFlash(`Reminder email sent to ${res.sent_to}.`)
+                  list.reload()
+                } catch (x) { showFlash(x.message, 'bad') }
+                finally { setRemBusy(false) }
+              }}>Send mail now</button>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="btn btn-sm" disabled={remBusy}
+                onClick={() => setRemFor(null)}>Cancel</button>
+              <button type="button" className="btn btn-sm btn-a" disabled={remBusy}
+                onClick={async () => {
+                  setRemBusy(true)
+                  try {
+                    await api.setInvoiceReminder(remFor.id, {
+                      renewal_date: remFor.renewal_date || null,
+                      reminder_days: remFor.renewal_date ? Number(remFor.reminder_days || 0) : null,
+                      reminder_email: remFor.reminder_email || null,
+                    })
+                    showFlash(`Reminder saved for ${remFor.doc_no}.`)
+                    setRemFor(null)
+                    list.reload()
+                  } catch (x) { showFlash(x.message, 'bad') }
+                  finally { setRemBusy(false) }
+                }}>Save</button>
+            </div>
+          </div>
+        </div>
+      </div>
     )}
   </>)
 }

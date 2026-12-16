@@ -312,6 +312,21 @@ jobs:
 
           echo "v5.4 financial statements migration applied successfully."
 
+          echo ""
+          echo "======================================"
+          echo "5L. Applying v5.5 invoice renewal reminders migration"
+          echo "======================================"
+
+          MIGRATION_FILE="$RELEASE_DIR/db/29_v55_invoice_renewal_reminders.sql"
+
+          test -s "$MIGRATION_FILE"
+
+          docker compose exec -T db \
+            sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" aequm_billing' \
+            < "$MIGRATION_FILE"
+
+          echo "v5.5 invoice renewal reminders migration applied successfully."
+
 
           echo "======================================"
 

@@ -118,6 +118,8 @@ export function makeApi(token, tenantId) {
     cancelInvoice: (id, reason) => call(`/invoices/${id}/cancel`, { method: 'POST', body: { reason } }),
     delInvoice: (id, reason = 'Deleted by user') =>
       call(`/invoices/${id}?reason=${encodeURIComponent(reason)}`, { method: 'DELETE' }),
+    setInvoiceReminder: (id, b) => call(`/invoices/${id}/reminder`, { method: 'PUT', body: b }),
+    sendInvoiceReminder: (id) => call(`/invoices/${id}/reminder/send`, { method: 'POST' }),
     deletedInvoices: (docType = '', fy = '') => {
       const q = new URLSearchParams()
       if (docType && docType !== 'ALL') q.set('doc_type', docType)

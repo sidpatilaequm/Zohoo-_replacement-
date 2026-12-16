@@ -26,6 +26,8 @@ const REPORTS = [
 export default function Reports() {
   const { api } = useAuth()
   const [kind, setKind] = useState('crec')
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState({ key: '', dir: 'asc' })
   const fys = useLoad(() => api.financialYears())
 
   // v5.0: opens on the year chosen at the top, and follows it
@@ -98,14 +100,45 @@ export default function Reports() {
     URL.revokeObjectURL(url)
   }
 
+  const toggleSort = key => setSort(s => s.key === key
+    ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' }
+    : { key, dir: 'asc' })
+  const sortHead = (label, key, align) => ({
+    label: <span style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => toggleSort(key)}>
+      {label}{sort.key === key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
+    </span>,
+    align,
+  })
+  const filterAndSort = (rows, fields) => {
+    const term = q.trim().toLowerCase()
+    let out = !term ? (rows || []) : (rows || []).filter(r =>
+      fields.some(f => String(r[f] ?? '').toLowerCase().includes(term)))
+    if (sort.key) {
+      out = [...out].sort((a, b) => {
+        const av = a[sort.key], bv = b[sort.key]
+        if (av == null && bv == null) return 0
+        if (av == null) return 1
+        if (bv == null) return -1
+        const cmp = (typeof av === 'number' && typeof bv === 'number')
+          ? av - bv
+          : String(av).localeCompare(String(bv), undefined, { numeric: true })
+        return sort.dir === 'asc' ? cmp : -cmp
+      })
+    }
+    return out
+  }
+  const recRows = filterAndSort(rec.data, ['customer', 'doc_no', 'doc_date', 'due_date'])
+  const payRows = filterAndSort(pay.data, ['vendor', 'doc_no', 'doc_date', 'due_date'])
+  const marRows = filterAndSort(mar.data, ['code', 'descr'])
+
   const download = () => {
-    if (kind === 'crec') csv((rec.data || []).map(r => [r.customer, r.doc_no, gd(r.doc_date),
+    if (kind === 'crec') csv(recRows.map(r => [r.customer, r.doc_no, gd(r.doc_date),
     gd(r.due_date), r.total, r.received, r.outstanding]),
       ['Customer', 'Invoice', 'Date', 'Due', 'Total', 'Received', 'Outstanding'], 'receivables.csv')
-    else if (kind === 'vpay') csv((pay.data || []).map(r => [r.vendor, r.doc_no, gd(r.doc_date),
+    else if (kind === 'vpay') csv(payRows.map(r => [r.vendor, r.doc_no, gd(r.doc_date),
     gd(r.due_date), r.total, r.paid, r.outstanding]),
       ['Vendor', 'Invoice', 'Date', 'Due', 'Total', 'Paid', 'Outstanding'], 'payables.csv')
-    else csv((mar.data || []).map(r => [r.code, r.descr, r.sold_qty, r.sales_value,
+    else csv(marRows.map(r => [r.code, r.descr, r.sold_qty, r.sales_value,
     r.bought_qty, r.purchase_value, r.margin, r.margin_pct]),
       ['Material', 'Description', 'Sold qty', 'Sales value', 'Bought qty',
         'Purchase value', 'Margin', 'Margin %'], 'margin.csv')
@@ -133,6 +166,12 @@ export default function Reports() {
             value={dateRange}
             onChange={setDateRange}
           />
+          <input
+            placeholder="Filter / search..."
+            value={q}
+            onChange={e => setQ(e.target.value)}
+            style={{ padding: '6px 10px', border: '1px solid var(--line2)', borderRadius: 7, minWidth: 160 }}
+          />
         </>
       )}
     </>
@@ -154,10 +193,10 @@ export default function Reports() {
       <button className="btn btn-sm" onClick={download}>Export CSV</button></>} bodyless>
 
       {kind === 'crec' && (
-        <Table head={['Customer', 'Invoice', 'Date', 'Due', { label: 'Total', align: 'r' },
-          { label: 'Received', align: 'r' }, { label: 'Outstanding', align: 'r' }]}
+        <Table head={[sortHead('Customer', 'customer'), sortHead('Invoice', 'doc_no'), sortHead('Date', 'doc_date'), sortHead('Due', 'due_date'),
+          sortHead('Total', 'total', 'r'), sortHead('Received', 'received', 'r'), sortHead('Outstanding', 'outstanding', 'r')]}
           empty="Nothing outstanding.">
-          {(rec.data || []).map(r => (
+          {recRows.map(r => (
             <tr key={r.doc_no}><td>{r.customer}</td><td className="mono">{r.doc_no}</td>
               <td className="mono">{gd(r.doc_date)}</td><td className="mono">{gd(r.due_date)}</td>
               <td className="r mono">{inr(r.total)}</td><td className="r mono">{inr(r.received)}</td>
@@ -165,10 +204,10 @@ export default function Reports() {
         </Table>)}
 
       {kind === 'vpay' && (
-        <Table head={['Vendor', 'Invoice', 'Date', 'Due', { label: 'Total', align: 'r' },
-          { label: 'Paid', align: 'r' }, { label: 'Outstanding', align: 'r' }]}
+        <Table head={[sortHead('Vendor', 'vendor'), sortHead('Invoice', 'doc_no'), sortHead('Date', 'doc_date'), sortHead('Due', 'due_date'),
+          sortHead('Total', 'total', 'r'), sortHead('Paid', 'paid', 'r'), sortHead('Outstanding', 'outstanding', 'r')]}
           empty="Nothing outstanding.">
-          {(pay.data || []).map(r => (
+          {payRows.map(r => (
             <tr key={r.doc_no}><td>{r.vendor}</td><td className="mono">{r.doc_no}</td>
               <td className="mono">{gd(r.doc_date)}</td><td className="mono">{gd(r.due_date)}</td>
               <td className="r mono">{inr(r.total)}</td><td className="r mono">{inr(r.paid)}</td>
@@ -176,11 +215,11 @@ export default function Reports() {
         </Table>)}
 
       {kind === 'marg' && (
-        <Table head={['Material', 'Description', { label: 'Sold', align: 'r' },
-          { label: 'Sales value', align: 'r' }, { label: 'Bought', align: 'r' },
-          { label: 'Purchase value', align: 'r' }, { label: 'Margin', align: 'r' },
-          { label: 'Margin %', align: 'r' }]} empty="No movement yet.">
-          {(mar.data || []).map(r => (
+        <Table head={[sortHead('Material', 'code'), sortHead('Description', 'descr'), sortHead('Sold', 'sold_qty', 'r'),
+          sortHead('Sales value', 'sales_value', 'r'), sortHead('Bought', 'bought_qty', 'r'),
+          sortHead('Purchase value', 'purchase_value', 'r'), sortHead('Margin', 'margin', 'r'),
+          sortHead('Margin %', 'margin_pct', 'r')]} empty="No movement yet.">
+          {marRows.map(r => (
             <tr key={r.code}><td className="mono"><b>{r.code}</b></td><td>{r.descr}</td>
               <td className="r mono">{r.sold_qty}</td><td className="r mono">{inr(r.sales_value)}</td>
               <td className="r mono">{r.bought_qty}</td><td className="r mono">{inr(r.purchase_value)}</td>

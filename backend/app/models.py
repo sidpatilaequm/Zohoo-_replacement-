@@ -308,6 +308,10 @@ class Invoice(Base):
     cancelled_by: Mapped[str|None]=mapped_column(String(120),nullable=True)
     cancel_reason: Mapped[str|None]=mapped_column(String(200),nullable=True)
     subject: Mapped[str|None]=mapped_column(String(200),nullable=True)
+    renewal_date: Mapped[date|None]=mapped_column(Date,nullable=True)
+    reminder_days: Mapped[int|None]=mapped_column(Integer,nullable=True)
+    reminder_email: Mapped[str|None]=mapped_column(String(200),nullable=True)
+    reminder_sent_at: Mapped[datetime|None]=mapped_column(DateTime,nullable=True)
     instructions: Mapped[str|None]=mapped_column(Text,nullable=True)
 
     # v4.1 — selected billing/shipping addresses
