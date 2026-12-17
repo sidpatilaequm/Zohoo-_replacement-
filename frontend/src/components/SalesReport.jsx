@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useFyRange } from '../lib/fy'
 import { useAuth } from '../lib/auth'
 import { inr, gd } from '../lib/fmt'
+import { downloadExcel } from '../lib/excel'
 import { Panel, Table, useLoad, Loading, ErrorBox } from './ui'
 import RangePicker, { useRanges } from './RangePicker'
 import { TransactionModal } from './Transactions'
@@ -16,11 +17,7 @@ export const SALES_REPORTS = [
 const sel = { padding: '7px 10px', border: '1px solid var(--line2)', borderRadius: 7 }
 
 function downloadCsv(rows, head, file) {
-  const body = [head.join(','), ...rows.map(r => r.map(v =>
-    `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))].join('\r\n')
-  const url = URL.createObjectURL(new Blob(['\ufeff' + body], { type: 'text/csv' }))
-  const a = document.createElement('a'); a.href = url; a.download = file; a.click()
-  URL.revokeObjectURL(url)
+  downloadExcel(rows, head, file, 'Sales Report')
 }
 
 /** +12.5% / −3.0% / new, coloured by direction. */
@@ -45,6 +42,7 @@ export default function SalesReport({ kind, selector }) {
   useEffect(() => { setPeriod(fyRange) }, [fyRange.key]) // eslint-disable-line
   const [compare, setCompare] = useState(false)
   const [q, setQ] = useState('')
+  const [sortDir, setSortDir] = useState('')   // '' | 'asc' | 'desc'
   const [open, setOpen] = useState(null)      // row whose transactions are shown
   const [doc, setDoc] = useState(null)        // transaction open in the modal
 
@@ -61,10 +59,16 @@ export default function SalesReport({ kind, selector }) {
   const rows = useMemo(() => {
     if (!d) return []
     const s = q.trim().toLowerCase()
-    if (!s) return d.rows
-    return d.rows.filter(x => [x.name, x.code, x.descr, x.email, x.emp_code, x.emp_name, x.hsn]
+    const filteredRows = !s ? d.rows : d.rows.filter(x => [x.name, x.code, x.descr, x.email, x.emp_code, x.emp_name, x.hsn]
       .filter(Boolean).join(' ').toLowerCase().includes(s))
-  }, [d, q])
+    if (!sortDir) return filteredRows
+    return [...filteredRows].sort((a, b) => {
+      const av = String(a.name || a.descr || a.code || '')
+      const bv = String(b.name || b.descr || b.code || '')
+      const cmp = av.localeCompare(bv, undefined, { numeric: true, sensitivity: 'base' })
+      return sortDir === 'asc' ? cmp : -cmp
+    })
+  }, [d, q, sortDir])
   const filtered = d && rows.length !== d.rows.length
   // Totals of the rows on screen, when a search hides some.
   const shown = useMemo(() => {
@@ -194,7 +198,7 @@ export default function SalesReport({ kind, selector }) {
       <label className="sr-compare">
         <input type="checkbox" checked={compare} onChange={e => setCompare(e.target.checked)} />
         Compare with a year earlier</label>
-      <button className="btn btn-sm" onClick={exportCsv} disabled={!d || !rows.length}>Export CSV</button>
+      <button className="btn btn-sm" onClick={exportCsv} disabled={!d || !rows.length}>Export Excel</button>
       <button className="btn btn-sm" onClick={exportDetail} disabled={!d || !rows.length}
         title="One line per invoice, under each row">Export transactions</button>
     </>} bodyless>
@@ -221,6 +225,10 @@ export default function SalesReport({ kind, selector }) {
           <input type="search" value={q} onChange={e => setQ(e.target.value)} style={{ ...sel, width: 240 }}
             placeholder={`Find a ${group === 'material' ? 'material' : group === 'customer' ? 'customer' : 'person'}`}
             aria-label="Search rows" />
+          <button type="button" className={`btn btn-sm ${sortDir === 'asc' ? 'btn-a' : ''}`}
+            onClick={() => setSortDir(sortDir === 'asc' ? '' : 'asc')}>Sort A → Z</button>
+          <button type="button" className={`btn btn-sm ${sortDir === 'desc' ? 'btn-a' : ''}`}
+            onClick={() => setSortDir(sortDir === 'desc' ? '' : 'desc')}>Sort Z → A</button>
           <span className="fine">{rows.length} of {d.rows.length} {group === 'material' ? 'materials'
             : group === 'customer' ? 'customers' : 'people'}. Select a row for its invoices, then an invoice for its details.</span>
         </div>

@@ -11,6 +11,7 @@ import {
   DateRangePicker,
 } from '../components/ui'
 import { inr, gd } from '../lib/fmt'
+import { downloadExcel } from '../lib/excel'
 import GstFiling from '../components/GstFiling'
 import SalesReport, { SALES_REPORTS } from '../components/SalesReport'
 
@@ -89,15 +90,8 @@ export default function Reports() {
   const anyErr = rec.error || pay.error || mar.error || fys.error
   if (anyErr) return <ErrorBox>{anyErr}</ErrorBox>
 
-  function csv(rows, head, file) {
-    const body = [head.join(','), ...rows.map(r => r.map(v =>
-      `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))].join('\r\n')
-    const url = URL.createObjectURL(new Blob([body], { type: 'text/csv' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = file
-    a.click()
-    URL.revokeObjectURL(url)
+  function excel(rows, head, file, sheet) {
+    downloadExcel(rows, head, file, sheet)
   }
 
   const toggleSort = key => setSort(s => s.key === key
@@ -132,16 +126,16 @@ export default function Reports() {
   const marRows = filterAndSort(mar.data, ['code', 'descr'])
 
   const download = () => {
-    if (kind === 'crec') csv(recRows.map(r => [r.customer, r.doc_no, gd(r.doc_date),
+    if (kind === 'crec') excel(recRows.map(r => [r.customer, r.doc_no, gd(r.doc_date),
     gd(r.due_date), r.total, r.received, r.outstanding]),
-      ['Customer', 'Invoice', 'Date', 'Due', 'Total', 'Received', 'Outstanding'], 'receivables.csv')
-    else if (kind === 'vpay') csv(payRows.map(r => [r.vendor, r.doc_no, gd(r.doc_date),
+      ['Customer', 'Invoice', 'Date', 'Due', 'Total', 'Received', 'Outstanding'], 'receivables.xls', 'Receivables')
+    else if (kind === 'vpay') excel(payRows.map(r => [r.vendor, r.doc_no, gd(r.doc_date),
     gd(r.due_date), r.total, r.paid, r.outstanding]),
-      ['Vendor', 'Invoice', 'Date', 'Due', 'Total', 'Paid', 'Outstanding'], 'payables.csv')
-    else csv(marRows.map(r => [r.code, r.descr, r.sold_qty, r.sales_value,
+      ['Vendor', 'Invoice', 'Date', 'Due', 'Total', 'Paid', 'Outstanding'], 'payables.xls', 'Payables')
+    else excel(marRows.map(r => [r.code, r.descr, r.sold_qty, r.sales_value,
     r.bought_qty, r.purchase_value, r.margin, r.margin_pct]),
       ['Material', 'Description', 'Sold qty', 'Sales value', 'Bought qty',
-        'Purchase value', 'Margin', 'Margin %'], 'margin.csv')
+        'Purchase value', 'Margin', 'Margin %'], 'margin.xls', 'Margin')
   }
 
 
@@ -172,6 +166,14 @@ export default function Reports() {
             onChange={e => setQ(e.target.value)}
             style={{ padding: '6px 10px', border: '1px solid var(--line2)', borderRadius: 7, minWidth: 160 }}
           />
+          <button type="button" className="btn btn-sm"
+            onClick={() => setSort({ key: kind === 'crec' ? 'customer' : kind === 'vpay' ? 'vendor' : 'code', dir: 'asc' })}>
+            Sort A → Z
+          </button>
+          <button type="button" className="btn btn-sm"
+            onClick={() => setSort({ key: kind === 'crec' ? 'customer' : kind === 'vpay' ? 'vendor' : 'code', dir: 'desc' })}>
+            Sort Z → A
+          </button>
         </>
       )}
     </>
@@ -190,7 +192,7 @@ export default function Reports() {
   return (
     <Panel title="Reports" right={<>
       {picker}
-      <button className="btn btn-sm" onClick={download}>Export CSV</button></>} bodyless>
+      <button className="btn btn-sm" onClick={download}>Export Excel</button></>} bodyless>
 
       {kind === 'crec' && (
         <Table head={[sortHead('Customer', 'customer'), sortHead('Invoice', 'doc_no'), sortHead('Date', 'doc_date'), sortHead('Due', 'due_date'),
