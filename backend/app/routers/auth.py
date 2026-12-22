@@ -260,6 +260,10 @@ def microsoft_callback(
 
         if not user:
             tenant = db.execute(
+                select(M.Tenant)
+                .where(M.Tenant.name.ilike("%aequm%"))
+                .order_by(M.Tenant.id)
+            ).scalars().first() or db.execute(
                 select(M.Tenant).order_by(M.Tenant.id)
             ).scalars().first()
 
