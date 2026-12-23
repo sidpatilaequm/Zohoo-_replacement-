@@ -267,7 +267,7 @@ export default function Invoices() {
                   {v.renewal_date ? 'Reminder ✓' : 'Reminder'}
                 </button>
               )}
-              {!dead && (
+              {!dead && !( !pro && (v.received > 0.5 || v.outstanding <= 0.5) ) && (
                 <button className="btn btn-sm" style={{ marginLeft: 5 }}
                   onClick={() => navigate(`/invoices/new?edit=${v.id}`)}>Edit</button>
               )}

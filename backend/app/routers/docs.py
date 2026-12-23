@@ -513,7 +513,7 @@ def update_invoice(iid: int, body: S.InvoiceIn,
             M.Payment.invoice_id == inv.id,
         ).limit(1)
     ).scalar_one_or_none()
-    if payment_exists is not None:
+    if payment_exists is not None or settled(ctx, invoice_id=inv.id) > Decimal("0"):
         raise HTTPException(
             409, "Invoices with payment history cannot be edited"
         )
