@@ -438,6 +438,7 @@ export function makeApi(token, tenantId) {
     finStatements: (fy) => call(`/finance/statements?fy=${encodeURIComponent(fy)}`),
     finTds: (fy) => call(`/finance/tds-projection?fy=${encodeURIComponent(fy)}`),
     finGst: (fy) => call(`/finance/gst-reconciliation?fy=${encodeURIComponent(fy)}`),
+    auditReconcile: (p) => call(p ? `/audit/reconcile?period=${encodeURIComponent(p)}` : '/audit/reconcile'),
 
     // ---- master data templates ----
     templates: () => call('/templates'),
